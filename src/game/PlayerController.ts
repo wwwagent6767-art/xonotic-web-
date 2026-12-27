@@ -65,8 +65,9 @@ export function createPlayerController(scene: Scene, canvas: HTMLCanvasElement):
     previousZ = camera.position.z;
     // Subtle view bob, not a substitute for authored character animation.
     if (moved > 0.001 && camera.position.y < 2.2) {
-      camera.position.y += Math.sin(bobTime) * 0.0018;
+      camera.rotation.z = Math.sin(bobTime) * 0.003;
     }
+    if (moved <= 0.001) camera.rotation.z *= 0.82;
     if (!pressed.has("ShiftLeft") && !pressed.has("ShiftRight") && camera.speed !== 0.18) camera.speed = 0.18;
   });
 
