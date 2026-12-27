@@ -125,9 +125,14 @@ async function initializeScene(): Promise<void> {
 
   try {
     if (await WebGPUEngine.IsSupportedAsync) {
-      const webgpu = new WebGPUEngine(canvas, { antialias: true });
-      await webgpu.initAsync();
-      engine = webgpu;
+      try {
+        const webgpu = new WebGPUEngine(canvas, { antialias: true });
+        await webgpu.initAsync();
+        engine = webgpu;
+      } catch (webgpuError) {
+        console.warn("WebGPU initialization failed; falling back to WebGL 2.", webgpuError);
+        engine = new Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true });
+      }
     } else {
       engine = new Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true });
     }
