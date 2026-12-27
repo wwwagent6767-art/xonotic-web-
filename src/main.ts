@@ -1,5 +1,5 @@
 import { Engine, Scene, WebGPUEngine } from "@babylonjs/core";
-import { buildArena } from "./game/ArenaScene";
+import { buildArena, configureArenaRendering } from "./game/ArenaScene";
 import { createPlayerController, type PlayerController } from "./game/PlayerController";
 import "./style.css";
 
@@ -17,38 +17,35 @@ let scene: Scene | null = null;
 let engine: Engine | WebGPUEngine | null = null;
 let player: PlayerController | null = null;
 
-app.innerHTML = `
+app.innerHTML = \`
   <main class="shell">
     <header class="topbar">
       <a class="brand" href="#" aria-label="Xonotic Web home"><span class="brand-mark">X</span><span>XONOTIC<span class="brand-light"> WEB</span></span></a>
       <div class="top-meta"><span class="status-dot"></span> FOUNDATION BUILD <span class="version">0.1.0</span></div>
     </header>
-
     <section id="home-screen" class="screen active">
       <div class="hero">
         <div class="eyebrow">BROWSER-BASED 3D EXPERIENCE</div>
         <h1>ENTER THE<br><span>OPERATION.</span></h1>
-        <p class="hero-copy">A new tactical game foundation. Choose your operator, configure a visual loadout, and select a mode.</p>
+        <p class="hero-copy">A new game foundation. Choose your operator, configure a visual loadout, and select a mode.</p>
         <button id="play-button" class="primary-button">PLAY <span>↗</span></button>
       </div>
-
       <div class="customize">
         <section class="selection-panel">
           <div class="section-heading"><div><span class="eyebrow">01 / IDENTITY</span><h2>CHARACTER SELECT</h2></div><span class="counter">04 OPTIONS</span></div>
           <div id="character-grid" class="character-grid">
-            ${characters.map((name, i) => `<button class="character-card ${i === 0 ? "selected" : ""}" data-character="${i}" aria-pressed="${i === 0}"><span class="character-swatch swatch-${i}"><i></i></span><span class="card-index">0${i + 1}</span><strong>${name}</strong><small>OPERATOR PROFILE</small></button>`).join("")}
+            \${characters.map((name, i) => \`<button class="character-card \${i === 0 ? "selected" : ""}" data-character="\${i}" aria-pressed="\${i === 0}"><span class="character-swatch swatch-\${i}"><i></i></span><span class="card-index">0\${i + 1}</span><strong>\${name}</strong><small>OPERATOR PROFILE</small></button>\`).join("")}
           </div>
         </section>
         <section class="selection-panel loadout-panel">
           <div class="section-heading"><div><span class="eyebrow">02 / CONFIGURATION</span><h2>VISUAL LOADOUT</h2></div><span class="counter">04 OPTIONS</span></div>
           <div id="loadout-grid" class="loadout-grid">
-            ${loadouts.map((name, i) => `<button class="loadout-card ${i === 0 ? "selected" : ""}" data-loadout="${i}" aria-pressed="${i === 0}"><span class="loadout-shape shape-${i}"></span><strong>${name}</strong><small>DISPLAY PLACEHOLDER</small></button>`).join("")}
+            \${loadouts.map((name, i) => \`<button class="loadout-card \${i === 0 ? "selected" : ""}" data-loadout="\${i}" aria-pressed="\${i === 0}"><span class="loadout-shape shape-\${i}"></span><strong>\${name}</strong><small>DISPLAY PLACEHOLDER</small></button>\`).join("")}
           </div>
         </section>
       </div>
       <footer class="footer"><span>XONOTIC WEB / EARLY FOUNDATION</span><span>GRAPHICS PIPELINE INITIALIZING</span></footer>
     </section>
-
     <section id="modes-screen" class="screen">
       <div class="subpage-head"><button class="back-button" data-back="home">← BACK</button><div class="eyebrow">SELECT YOUR EXPERIENCE</div><h1>CHOOSE A <span>MODE.</span></h1><p>Mode selection is ready. Match rules and networking are intentionally not part of this foundation build.</p></div>
       <div class="mode-grid">
@@ -57,11 +54,10 @@ app.innerHTML = `
       </div>
       <footer class="footer"><span>XONOTIC WEB / MODE SELECT</span><span>02 MODES AVAILABLE</span></footer>
     </section>
-
     <section id="preview-screen" class="screen game-screen">
       <div class="preview-head"><button class="back-button" data-back="modes">← MODES</button><div><div class="eyebrow">LOCAL MOVEMENT PROTOTYPE / NO MATCH LOGIC</div><h2 id="preview-title">TEAM DEATHMATCH</h2></div><span class="preview-tag">SHARED MAP 01</span></div>
       <div class="scene-frame game-frame"><canvas id="scene-canvas" aria-label="Playable 3D arena movement prototype"></canvas>
-        <div class="scene-overlay"><span>ARENA BLOCKOUT</span><span>LOCAL FREE-ROAM</span></div>
+        <div class="scene-overlay"><span>INDUSTRIAL FACILITY / ENVIRONMENT TEST</span><span>LOCAL FREE-ROAM</span></div>
         <div class="game-crosshair" aria-hidden="true"><i></i><b></b></div>
         <div class="game-hud"><span class="hud-label">XONOTIC / FIELD TEST</span><span class="hud-value">OFFLINE PROTOTYPE</span></div>
         <div class="game-help"><b>MOVE</b> W A S D <span>•</span> <b>LOOK</b> MOUSE <span>•</span> <b>SPRINT</b> SHIFT <span>•</span> <b>JUMP</b> SPACE</div>
@@ -70,11 +66,11 @@ app.innerHTML = `
       <footer class="footer"><span>XONOTIC WEB / GAMEPLAY FOUNDATION</span><span>PHYSICS + MOVEMENT PROTOTYPE</span></footer>
     </section>
   </main>
-`;
+\`;
 
 function showScreen(next: Screen): void {
   document.querySelectorAll<HTMLElement>(".screen").forEach((screen) => screen.classList.remove("active"));
-  document.querySelector<HTMLElement>(`#${next}-screen`)?.classList.add("active");
+  document.querySelector<HTMLElement>(\`#\${next}-screen\`)?.classList.add("active");
   if (next === "preview") {
     document.querySelector("#preview-title")!.textContent = selectedMode;
     document.querySelector("#chosen-character")!.textContent = characters[selectedCharacter];
@@ -140,6 +136,7 @@ async function initializeScene(): Promise<void> {
     scene = new Scene(engine);
     buildArena(scene);
     player = createPlayerController(scene, canvas);
+    configureArenaRendering(scene, player.camera);
 
     engine.runRenderLoop(() => scene?.render());
     window.addEventListener("resize", resizeScene);

@@ -1,5 +1,6 @@
 import {
   Color3,
+  DefaultRenderingPipeline,
   DirectionalLight,
   DynamicTexture,
   HemisphericLight,
@@ -8,9 +9,12 @@ import {
   PBRMaterial,
   PointLight,
   Scene,
+  StandardMaterial,
   Texture,
   Vector3
 } from "@babylonjs/core";
+import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
+import type { Camera } from "@babylonjs/core/Cameras/camera";
 
 export interface ArenaWorld {
   ground: Mesh;
@@ -26,65 +30,58 @@ interface SurfacePalette {
   repeat: number;
 }
 
-/**
- * Build a deterministic, tileable surface from canvas pixels. Keeping these
- * textures procedural avoids external asset requests and keeps the arena
- * self-contained in the browser build.
- */
-function makeSurfaceMaterial(
-  scene: Scene,
-  name: string,
-  palette: SurfacePalette
-): PBRMaterial {
+function makeSurfaceMaterial(scene: Scene, name: string, palette: SurfacePalette): PBRMaterial {
   const size = 512;
-  const albedo = new DynamicTexture(`${name}-albedo`, { width: size, height: size }, scene, false);
-  const height = new DynamicTexture(`${name}-height`, { width: size, height: size }, scene, false);
-  const colorContext = albedo.getContext();
+  const albedo = new DynamicTexture(name + "-albedo", { width: size, height: size }, scene, false);
+  const height = new DynamicTexture(name + "-height", { width: size, height: size }, scene, false);
+  const albedoContext = albedo.getContext();
   const heightContext = height.getContext();
 
-  colorContext.fillStyle = palette.base;
-  colorContext.fillRect(0, 0, size, size);
+  albedoContext.fillStyle = palette.base;
+  albedoContext.fillRect(0, 0, size, size);
   heightContext.fillStyle = "#808080";
   heightContext.fillRect(0, 0, size, size);
 
-  // Stable pseudo-random aggregate, pitting and subtle surface variation.
   let seed = name.split("").reduce((value, character) => value + character.charCodeAt(0), 9173);
   const random = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
 
-  for (let i = 0; i < 14500; i++) {
+  // Layered aggregate, pores and subtle discoloration.
+  for (let i = 0; i < 18500; i++) {
     const x = random() * size;
     const y = random() * size;
-    const radius = 0.35 + random() * 2.2;
+    const radius = 0.35 + random() * 2.7;
     const shade = random();
-    colorContext.fillStyle = shade > 0.52 ? palette.high : palette.low;
-    colorContext.globalAlpha = 0.035 + random() * 0.12;
-    colorContext.beginPath();
-    colorContext.arc(x, y, radius, 0, Math.PI * 2);
-    colorContext.fill();
-    heightContext.globalAlpha = 0.08 + random() * 0.22;
+    albedoContext.fillStyle = shade > 0.52 ? palette.high : palette.low;
+    albedoContext.globalAlpha = 0.025 + random() * 0.13;
+    albedoContext.beginPath();
+    albedoContext.arc(x, y, radius, 0, Math.PI * 2);
+    albedoContext.fill();
+
+    heightContext.globalAlpha = 0.08 + random() * 0.25;
     heightContext.fillStyle = shade > 0.5 ? "#eeeeee" : "#303030";
-    heightContext.fillRect(x, y, radius * 1.4, radius * 1.4);
+    heightContext.fillRect(x, y, radius * 1.5, radius * 1.5);
   }
-  colorContext.globalAlpha = 1;
+  albedoContext.globalAlpha = 1;
   heightContext.globalAlpha = 1;
 
-  // Large construction joints make the scale of the architecture readable.
-  colorContext.strokeStyle = palette.seam;
-  colorContext.lineWidth = 3;
+  // Construction joints and broad panel seams.
+  albedoContext.strokeStyle = palette.seam;
+  albedoContext.lineWidth = 3;
   heightContext.strokeStyle = "#555555";
   heightContext.lineWidth = 5;
   for (let p = 0; p <= size; p += 128) {
-    colorContext.beginPath();
-    colorContext.moveTo(p, 0);
-    colorContext.lineTo(p, size);
-    colorContext.stroke();
-    colorContext.beginPath();
-    colorContext.moveTo(0, p);
-    colorContext.lineTo(size, p);
-    colorContext.stroke();
+    albedoContext.beginPath();
+    albedoContext.moveTo(p, 0);
+    albedoContext.lineTo(p, size);
+    albedoContext.stroke();
+    albedoContext.beginPath();
+    albedoContext.moveTo(0, p);
+    albedoContext.lineTo(size, p);
+    albedoContext.stroke();
+
     heightContext.beginPath();
     heightContext.moveTo(p, 0);
     heightContext.lineTo(p, size);
@@ -95,39 +92,63 @@ function makeSurfaceMaterial(
     heightContext.stroke();
   }
 
-  // Fine scratches and chipped edges catch the grazing key light.
-  for (let i = 0; i < 190; i++) {
+  // Long abrasion marks break up the procedural noise.
+  for (let i = 0; i < 260; i++) {
     const x = random() * size;
     const y = random() * size;
-    const length = 4 + random() * 34;
-    colorContext.strokeStyle = random() > 0.5 ? palette.high : palette.low;
-    colorContext.globalAlpha = 0.12 + random() * 0.18;
-    colorContext.lineWidth = 0.5 + random() * 1.4;
-    colorContext.beginPath();
-    colorContext.moveTo(x, y);
-    colorContext.lineTo(x + length, y + (random() - 0.5) * 5);
-    colorContext.stroke();
+    const length = 5 + random() * 42;
+    albedoContext.strokeStyle = random() > 0.5 ? palette.high : palette.low;
+    albedoContext.globalAlpha = 0.1 + random() * 0.2;
+    albedoContext.lineWidth = 0.5 + random() * 1.6;
+    albedoContext.beginPath();
+    albedoContext.moveTo(x, y);
+    albedoContext.lineTo(x + length, y + (random() - 0.5) * 6);
+    albedoContext.stroke();
   }
-  colorContext.globalAlpha = 1;
+  albedoContext.globalAlpha = 1;
 
-  albedo.update(false);
-  height.update(false);
-  for (const texture of [albedo, height]) {
+  // Babylon bumpTexture expects tangent-space normals, not a grayscale height map.
+  const normal = new DynamicTexture(name + "-normal", { width: size, height: size }, scene, false);
+  const normalContext = normal.getContext();
+  const heightPixels = heightContext.getImageData(0, 0, size, size).data;
+  const normalPixels = normalContext.createImageData(size, size);
+  const sample = (x: number, y: number) => heightPixels[(y * size + x) * 4];
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const left = sample(Math.max(0, x - 1), y);
+      const right = sample(Math.min(size - 1, x + 1), y);
+      const up = sample(x, Math.max(0, y - 1));
+      const down = sample(x, Math.min(size - 1, y + 1));
+      const nx = (left - right) / 255 * 2.4;
+      const ny = (up - down) / 255 * 2.4;
+      const length = Math.sqrt(nx * nx + ny * ny + 1);
+      const offset = (y * size + x) * 4;
+      normalPixels.data[offset] = Math.round((nx / length * 0.5 + 0.5) * 255);
+      normalPixels.data[offset + 1] = Math.round((ny / length * 0.5 + 0.5) * 255);
+      normalPixels.data[offset + 2] = Math.round((1 / length * 0.5 + 0.5) * 255);
+      normalPixels.data[offset + 3] = 255;
+    }
+  }
+  normalContext.putImageData(normalPixels, 0, 0);
+
+  for (const texture of [albedo, normal]) {
     texture.wrapU = Texture.WRAP_ADDRESSMODE;
     texture.wrapV = Texture.WRAP_ADDRESSMODE;
     texture.anisotropicFilteringLevel = 8;
+    texture.update(false);
   }
   albedo.uScale = palette.repeat;
   albedo.vScale = palette.repeat;
-  height.uScale = palette.repeat;
-  height.vScale = palette.repeat;
+  normal.uScale = palette.repeat;
+  normal.vScale = palette.repeat;
 
   const material = new PBRMaterial(name, scene);
   material.albedoTexture = albedo;
-  material.bumpTexture = height;
-  material.bumpTexture.level = 0.22;
+  material.bumpTexture = normal;
+  material.bumpTexture.level = 0.38;
   material.metallic = 0.08;
   material.roughness = palette.roughness;
+  material.environmentIntensity = 0.8;
   return material;
 }
 
@@ -139,31 +160,140 @@ function makeSolidMaterial(scene: Scene, name: string, color: Color3, roughness 
   return material;
 }
 
-/** One shared greybox arena, upgraded with a procedural industrial surface pass. */
+function makeSkyDome(scene: Scene): Mesh {
+  const texture = new DynamicTexture("arena-sky-gradient", { width: 1024, height: 512 }, scene, false);
+  const context = texture.getContext();
+  const gradient = context.createLinearGradient(0, 0, 0, 512);
+  gradient.addColorStop(0, "#111c29");
+  gradient.addColorStop(0.48, "#35464a");
+  gradient.addColorStop(0.78, "#879083");
+  gradient.addColorStop(1, "#c18b5d");
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, 1024, 512);
+
+  let seed = 4471;
+  const random = () => {
+    seed = (seed * 1103515245 + 12345) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < 95; i++) {
+    const x = random() * 1024;
+    const y = 90 + random() * 220;
+    const radius = 18 + random() * 70;
+    const cloud = context.createRadialGradient(x, y, 1, x, y, radius);
+    cloud.addColorStop(0, "rgba(205,211,196,0.10)");
+    cloud.addColorStop(1, "rgba(205,211,196,0)");
+    context.fillStyle = cloud;
+    context.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  }
+  texture.update(false);
+
+  const sky = MeshBuilder.CreateSphere("arena-sky-dome", {
+    diameter: 220,
+    segments: 32,
+    sideOrientation: Mesh.BACKSIDE
+  }, scene);
+  const material = new StandardMaterial("arena-sky-material", scene);
+  material.disableLighting = true;
+  material.emissiveTexture = texture;
+  material.diffuseColor = Color3.Black();
+  material.specularColor = Color3.Black();
+  material.backFaceCulling = false;
+  sky.material = material;
+  sky.infiniteDistance = true;
+  sky.isPickable = false;
+  sky.checkCollisions = false;
+  sky.applyFog = false;
+  return sky;
+}
+
+function addSign(scene: Scene, name: string, text: string, position: Vector3): Mesh {
+  const texture = new DynamicTexture(name + "-texture", { width: 768, height: 192 }, scene, false);
+  const context = texture.getContext();
+  context.fillStyle = "#111b17";
+  context.fillRect(0, 0, 768, 192);
+  context.strokeStyle = "#9aa98b";
+  context.lineWidth = 8;
+  context.strokeRect(8, 8, 752, 176);
+  context.fillStyle = "#c7e68a";
+  context.font = "bold 66px Arial";
+  context.fillText(text, 34, 119);
+  context.fillStyle = "#aab6a8";
+  context.font = "22px monospace";
+  context.fillText("FACILITY  /  ACCESS CONTROL", 36, 158);
+  texture.update(false);
+
+  const material = new PBRMaterial(name + "-material", scene);
+  material.albedoTexture = texture;
+  material.emissiveTexture = texture;
+  material.emissiveColor = new Color3(0.34, 0.42, 0.28);
+  material.roughness = 0.7;
+  material.metallic = 0.1;
+  const sign = MeshBuilder.CreatePlane(name, { width: 4.2, height: 1.05, sideOrientation: Mesh.DOUBLESIDE }, scene);
+  sign.position.copyFrom(position);
+  sign.material = material;
+  sign.isPickable = false;
+  sign.checkCollisions = false;
+  return sign;
+}
+
+/** Adds a restrained cinematic post-process stack to the local arena camera. */
+export function configureArenaRendering(scene: Scene, camera: Camera): DefaultRenderingPipeline {
+  const pipeline = new DefaultRenderingPipeline("arena-render-pipeline", true, scene, [camera]);
+  pipeline.samples = 1;
+  pipeline.fxaaEnabled = true;
+  pipeline.bloomEnabled = true;
+  pipeline.bloomThreshold = 0.86;
+  pipeline.bloomWeight = 0.16;
+  pipeline.bloomKernel = 48;
+  pipeline.imageProcessingEnabled = true;
+  pipeline.imageProcessing.contrast = 1.16;
+  pipeline.imageProcessing.exposure = 1.08;
+  return pipeline;
+}
+
+/** One shared industrial arena with procedural PBR surfaces and layered lighting. */
 export function buildArena(scene: Scene): ArenaWorld {
   scene.collisionsEnabled = true;
   scene.gravity = new Vector3(0, -0.32, 0);
   scene.clearColor.set(0.018, 0.027, 0.024, 1);
-  scene.environmentIntensity = 0.55;
+  scene.environmentIntensity = 0.72;
+  scene.fogMode = Scene.FOGMODE_EXP2;
+  scene.fogDensity = 0.0028;
+  scene.fogColor = new Color3(0.19, 0.24, 0.22);
+
+  makeSkyDome(scene);
 
   const ambient = new HemisphericLight("arena-ambient", new Vector3(0, 1, 0), scene);
-  ambient.intensity = 0.78;
+  ambient.intensity = 0.82;
   ambient.diffuse = new Color3(0.76, 0.82, 0.77);
   ambient.groundColor = new Color3(0.12, 0.15, 0.13);
 
   const sun = new DirectionalLight("arena-key-light", new Vector3(-0.45, -1, 0.35), scene);
   sun.position = new Vector3(12, 22, -10);
-  sun.intensity = 1.55;
+  sun.intensity = 1.9;
+  sun.shadowMinZ = 1;
+  sun.shadowMaxZ = 90;
 
-  // Cool architectural fill and restrained warm practical lighting.
+  const shadows = new ShadowGenerator(2048, sun);
+  shadows.useBlurExponentialShadowMap = true;
+  shadows.blurKernel = 24;
+  shadows.bias = 0.0005;
+  shadows.normalBias = 0.025;
+  shadows.setDarkness(0.28);
+
   const coolFill = new PointLight("arena-cool-fill", new Vector3(-15, 7, 10), scene);
   coolFill.diffuse = new Color3(0.34, 0.55, 0.68);
-  coolFill.intensity = 0.65;
-  coolFill.range = 30;
+  coolFill.intensity = 0.72;
+  coolFill.range = 34;
   const warmFill = new PointLight("arena-warm-fill", new Vector3(15, 6, -12), scene);
   warmFill.diffuse = new Color3(0.8, 0.48, 0.23);
-  warmFill.intensity = 0.5;
-  warmFill.range = 28;
+  warmFill.intensity = 0.58;
+  warmFill.range = 30;
+  const overheadFill = new PointLight("arena-overhead-fill", new Vector3(0, 9, 0), scene);
+  overheadFill.diffuse = new Color3(0.68, 0.76, 0.65);
+  overheadFill.intensity = 0.5;
+  overheadFill.range = 48;
 
   const groundMaterial = makeSurfaceMaterial(scene, "arena-asphalt-composite", {
     base: "#343b35", low: "#171e1a", high: "#778078", seam: "#202923",
@@ -201,6 +331,7 @@ export function buildArena(scene: Scene): ArenaWorld {
     block.material = material;
     block.checkCollisions = true;
     block.receiveShadows = true;
+    shadows.addShadowCaster(block);
     obstacles.push(block);
     return block;
   };
@@ -218,12 +349,11 @@ export function buildArena(scene: Scene): ArenaWorld {
     return detail;
   };
 
-  // Preserve the original arena footprint, cover positions and collision blocks.
+  // Original footprint and cover layout remain unchanged for future mode reuse.
   addBlock("north-boundary", 0, 2, 26, 54, 4, 1, darkConcrete);
   addBlock("south-boundary", 0, 2, -26, 54, 4, 1, darkConcrete);
   addBlock("east-boundary", 26, 2, 0, 1, 4, 54, darkConcrete);
   addBlock("west-boundary", -26, 2, 0, 1, 4, 54, darkConcrete);
-
   addBlock("central-platform", 0, 0.55, 0, 8, 1.1, 8, darkConcrete);
   addBlock("west-cover-a", -11, 1.15, -7, 5, 2.3, 2);
   addBlock("west-cover-b", -13, 1.15, 8, 2, 2.3, 6);
@@ -234,7 +364,7 @@ export function buildArena(scene: Scene): ArenaWorld {
   addBlock("west-pillar", -19, 1.8, 0, 2, 3.6, 2, metal);
   addBlock("east-pillar", 19, 1.8, 0, 2, 3.6, 2, metal);
 
-  // Structural reveals, armor bands and vertical ribs give the perimeter depth.
+  // Deep wall reveals, reinforcement ribs and maintenance conduits.
   for (const z of [-26.55, 25.45]) {
     addDetail("wall-upper-armor-band", 0, 3.72, z, 53.2, 0.16, 0.12, trim);
     addDetail("wall-lower-armor-band", 0, 0.34, z, 53.2, 0.18, 0.12, metal);
@@ -250,12 +380,48 @@ export function buildArena(scene: Scene): ArenaWorld {
     }
   }
 
-  // Floor inlays, maintenance strips and central platform edge lighting.
+  // Raised service deck, overhead trusses and industrial ceiling framework.
+  for (const z of [-15, 0, 15]) {
+    addDetail("overhead-cross-truss", 0, 8.4, z, 54, 0.48, 0.62, darkConcrete);
+    addDetail("overhead-truss-highlight", 0, 8.13, z, 54, 0.08, 0.12, amber);
+  }
+  for (const x of [-22, 22]) {
+    addDetail("catwalk-spine", x, 5.1, 0, 0.42, 0.36, 48, metal);
+    addDetail("catwalk-rail-upper", x, 5.85, 0, 0.12, 0.12, 48, trim);
+    for (let z = -22; z <= 22; z += 4) {
+      addDetail("catwalk-rail-post", x, 5.48, z, 0.1, 0.72, 0.1, metal);
+    }
+  }
+
+  // Large-diameter utility pipes and repeated support collars.
+  for (const x of [-23.2, 23.2]) {
+    const pipe = MeshBuilder.CreateCylinder("facility-utility-pipe", {
+      height: 48, diameter: 0.32, tessellation: 20
+    }, scene);
+    pipe.position.set(x, 3.2, 0);
+    pipe.rotation.x = Math.PI / 2;
+    pipe.material = metal;
+    pipe.isPickable = false;
+    pipe.checkCollisions = false;
+    for (let z = -20; z <= 20; z += 8) {
+      addDetail("pipe-support-collar", x, 3.2, z, 0.58, 0.14, 0.14, trim);
+    }
+  }
+
+  // Floor inlays, grated maintenance strips and segmented hazard markings.
   for (const x of [-24, 24]) {
     addDetail("floor-service-inlay", x, 0.012, 0, 0.11, 0.018, 47, metal);
   }
   for (const z of [-24, 24]) {
     addDetail("floor-service-inlay", 0, 0.012, z, 47, 0.018, 0.11, metal);
+  }
+  for (let i = -5; i <= 5; i++) {
+    addDetail("floor-grate-rib", i * 0.34, 0.018, -10, 0.045, 0.025, 4.4, metal);
+    addDetail("floor-grate-rib", i * 0.34, 0.018, 10, 0.045, 0.025, 4.4, metal);
+  }
+  for (let i = 0; i < 18; i++) {
+    const stripe = addDetail("floor-hazard-segment", -4.2 + i * 0.5, 0.025, -4.25, 0.28, 0.035, 0.12, i % 2 ? amber : trim);
+    stripe.rotation.y = 0;
   }
   for (const x of [-3.9, 3.9]) {
     addDetail("platform-edge-trim", x, 0.58, 0, 0.12, 0.08, 7.8, amber);
@@ -266,21 +432,32 @@ export function buildArena(scene: Scene): ArenaWorld {
   addDetail("platform-light-front", 0, 0.18, -4.06, 6.2, 0.055, 0.035, glow);
   addDetail("platform-light-back", 0, 0.18, 4.06, 6.2, 0.055, 0.035, glow);
 
-  // Raised metal service panels on cover blocks; these are visual-only details.
+  // Visual-only access panels and readable facility signage.
   for (const [index, x] of [-11, 11].entries()) {
     addDetail("cover-face-panel", x, 1.18, index === 0 ? -5.96 : 8.04, 2.8, 1.35, 0.055, metal);
     addDetail("cover-panel-marker", x, 1.18, index === 0 ? -5.91 : 7.99, 1.1, 0.045, 0.035, amber);
   }
+  addSign(scene, "north-sector-sign", "SECTOR 04", new Vector3(0, 3.15, 25.38));
+  addSign(scene, "west-sector-sign", "SERVICE BAY", new Vector3(-25.38, 3.15, 0)).rotation.y = Math.PI / 2;
 
-  // Non-colliding beacon columns and their luminous crowns.
+  // Luminous practical fixtures add depth without washing out the materials.
+  for (const z of [-15, 0, 15]) {
+    addDetail("ceiling-light-fixture", 0, 8.05, z, 5.5, 0.12, 0.48, glow);
+    const light = new PointLight("ceiling-practical-light", new Vector3(0, 7.5, z), scene);
+    light.diffuse = new Color3(0.63, 0.78, 0.7);
+    light.intensity = 0.42;
+    light.range = 18;
+  }
+
+  // Non-colliding beacon columns and luminous crowns.
   for (const [index, x] of [-22, 22].entries()) {
-    const beacon = MeshBuilder.CreateCylinder(`arena-beacon-${index}`, {
+    const beacon = MeshBuilder.CreateCylinder("arena-beacon-" + index, {
       height: 4.5, diameter: 0.35, tessellation: 16
     }, scene);
     beacon.position.set(x, 2.25, 20);
     beacon.material = metal;
     beacon.checkCollisions = false;
-    const crown = MeshBuilder.CreateCylinder(`arena-beacon-crown-${index}`, {
+    const crown = MeshBuilder.CreateCylinder("arena-beacon-crown-" + index, {
       height: 0.16, diameter: 0.62, tessellation: 16
     }, scene);
     crown.position.set(x, 4.45, 20);
