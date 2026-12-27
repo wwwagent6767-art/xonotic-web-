@@ -1,15 +1,6 @@
-import {
-  ArcRotateCamera,
-  Color3,
-  DirectionalLight,
-  Engine,
-  HemisphericLight,
-  MeshBuilder,
-  Scene,
-  StandardMaterial,
-  Vector3,
-  WebGPUEngine
-} from "@babylonjs/core";
+import { Engine, Scene, WebGPUEngine } from "@babylonjs/core";
+import { buildArena } from "./game/ArenaScene";
+import { createPlayerController, type PlayerController } from "./game/PlayerController";
 import "./style.css";
 
 type Screen = "home" | "modes" | "preview";
@@ -24,6 +15,7 @@ let selectedLoadout = 0;
 let selectedMode = "TEAM DEATHMATCH";
 let scene: Scene | null = null;
 let engine: Engine | WebGPUEngine | null = null;
+let player: PlayerController | null = null;
 
 app.innerHTML = `
   <main class="shell">
@@ -66,11 +58,16 @@ app.innerHTML = `
       <footer class="footer"><span>XONOTIC WEB / MODE SELECT</span><span>02 MODES AVAILABLE</span></footer>
     </section>
 
-    <section id="preview-screen" class="screen">
-      <div class="preview-head"><button class="back-button" data-back="modes">← MODES</button><div><div class="eyebrow">SCENE FOUNDATION / NO MATCH LOGIC</div><h2 id="preview-title">TEAM DEATHMATCH</h2></div><span class="preview-tag">MAP 01 / BLOCKOUT</span></div>
-      <div class="scene-frame"><canvas id="scene-canvas" aria-label="Simple 3D greybox map preview"></canvas><div class="scene-overlay"><span>GREYBOX ENVIRONMENT</span><span>3D SCENE PREVIEW</span></div></div>
-      <div class="preview-note"><span class="status-dot"></span> MAP PLACEHOLDER READY <span>•</span> CHARACTER: <b id="chosen-character">FIELD OPERATIVE</b> <span>•</span> LOADOUT: <b id="chosen-loadout">CARBINE</b></div>
-      <footer class="footer"><span>XONOTIC WEB / SCENE BLOCKOUT</span><span>GAMEPLAY SYSTEMS NOT CONNECTED</span></footer>
+    <section id="preview-screen" class="screen game-screen">
+      <div class="preview-head"><button class="back-button" data-back="modes">← MODES</button><div><div class="eyebrow">LOCAL MOVEMENT PROTOTYPE / NO MATCH LOGIC</div><h2 id="preview-title">TEAM DEATHMATCH</h2></div><span class="preview-tag">SHARED MAP 01</span></div>
+      <div class="scene-frame game-frame"><canvas id="scene-canvas" aria-label="Playable 3D arena movement prototype"></canvas>
+        <div class="scene-overlay"><span>ARENA BLOCKOUT</span><span>LOCAL FREE-ROAM</span></div>
+        <div class="game-crosshair" aria-hidden="true"><i></i><b></b></div>
+        <div class="game-hud"><span class="hud-label">XONOTIC / FIELD TEST</span><span class="hud-value">OFFLINE PROTOTYPE</span></div>
+        <div class="game-help"><b>MOVE</b> W A S D <span>•</span> <b>LOOK</b> MOUSE <span>•</span> <b>SPRINT</b> SHIFT <span>•</span> <b>JUMP</b> SPACE</div>
+      </div>
+      <div class="preview-note"><span class="status-dot"></span> ONE SHARED MAP <span>•</span> CHARACTER: <b id="chosen-character">FIELD OPERATIVE</b> <span>•</span> LOADOUT: <b id="chosen-loadout">CARBINE</b> <span>•</span> NO BOTS / NO NETWORK</div>
+      <footer class="footer"><span>XONOTIC WEB / GAMEPLAY FOUNDATION</span><span>PHYSICS + MOVEMENT PROTOTYPE</span></footer>
     </section>
   </main>
 `;
@@ -136,45 +133,16 @@ async function initializeScene(): Promise<void> {
     }
 
     scene = new Scene(engine);
-    scene.clearColor.set(0.055, 0.075, 0.065, 1);
-
-    const camera = new ArcRotateCamera("preview-camera", -Math.PI / 3, Math.PI / 3, 25, new Vector3(0, 0, 0), scene);
-    camera.attachControl(canvas, true);
-    camera.lowerRadiusLimit = 14;
-    camera.upperRadiusLimit = 34;
-    camera.wheelDeltaPercentage = 0.01;
-
-    new HemisphericLight("ambient", new Vector3(0, 1, 0), scene).intensity = 0.8;
-    const keyLight = new DirectionalLight("key-light", new Vector3(-0.5, -1, 0.4), scene);
-    keyLight.position = new Vector3(10, 18, -8);
-    keyLight.intensity = 1.1;
-
-    const groundMat = new StandardMaterial("ground-material", scene);
-    groundMat.diffuseColor = new Color3(0.22, 0.26, 0.23);
-    groundMat.specularColor = new Color3(0.08, 0.08, 0.08);
-    const ground = MeshBuilder.CreateGround("blockout-ground", { width: 34, height: 34, subdivisions: 2 }, scene);
-    ground.material = groundMat;
-
-    const wallMat = new StandardMaterial("wall-material", scene);
-    wallMat.diffuseColor = new Color3(0.36, 0.39, 0.35);
-    const accentMat = new StandardMaterial("accent-material", scene);
-    accentMat.diffuseColor = new Color3(0.48, 0.34, 0.16);
-
-    const blocks: Array<[number, number, number, number, number, number]> = [
-      [-9, 1.5, -5, 5, 3, 2], [8, 1.5, -7, 6, 3, 2], [-7, 1.5, 8, 3, 3, 6],
-      [8, 1.5, 7, 5, 3, 3], [0, 1, -11, 7, 2, 2], [0, 1, 11, 7, 2, 2],
-      [-1, 0.65, 0, 3, 1.3, 3]
-    ];
-    blocks.forEach(([x, y, z, w, h, d], i) => {
-      const block = MeshBuilder.CreateBox(`blockout-cover-${i}`, { width: w, height: h, depth: d }, scene!);
-      block.position.set(x, y, z);
-      block.material = i === blocks.length - 1 ? accentMat : wallMat;
-    });
+    buildArena(scene);
+    player = createPlayerController(scene, canvas);
 
     engine.runRenderLoop(() => scene?.render());
     window.addEventListener("resize", resizeScene);
+    canvas.addEventListener("click", () => {
+      if (document.pointerLockElement !== canvas) void canvas.requestPointerLock?.();
+    });
   } catch (error) {
-    console.error("3D preview initialization failed:", error);
+    console.error("3D gameplay foundation failed:", error);
     const frame = document.querySelector(".scene-frame");
     if (frame) frame.classList.add("scene-fallback");
   }
@@ -186,6 +154,8 @@ function resizeScene(): void {
 
 function disposeScene(): void {
   window.removeEventListener("resize", resizeScene);
+  player?.dispose();
+  player = null;
   scene?.dispose();
   engine?.dispose();
   scene = null;
