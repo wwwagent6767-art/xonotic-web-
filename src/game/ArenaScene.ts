@@ -465,5 +465,125 @@ export function buildArena(scene: Scene): ArenaWorld {
     crown.checkCollisions = false;
   }
 
+
+  // Extra industrial dressing: modular service cabinets, ventilation banks and conduit runs.
+  const rustedMetal = makeSurfaceMaterial(scene, "arena-oxidized-metal", {
+    base: "#655044", low: "#2b2925", high: "#a98b70", seam: "#342d28",
+    roughness: 0.76, repeat: 2
+  });
+  const cabinetMaterial = makeSolidMaterial(scene, "arena-equipment-enamel", new Color3(0.16, 0.22, 0.19), 0.66);
+  const waterMaterial = new PBRMaterial("arena-shallow-water", scene);
+  waterMaterial.albedoColor = new Color3(0.12, 0.19, 0.19);
+  waterMaterial.metallic = 0.62;
+  waterMaterial.roughness = 0.16;
+  waterMaterial.alpha = 0.58;
+  waterMaterial.backFaceCulling = false;
+
+  // Wall-mounted HVAC and electrical cabinets, with individually modelled vent slats.
+  for (const side of [-1, 1]) {
+    for (const z of [-16, 16]) {
+      const x = side * 24.9;
+      addDetail("hvac-cabinet-shell", x, 1.55, z, 0.72, 1.75, 3.2, cabinetMaterial);
+      addDetail("hvac-cabinet-top-cap", x, 2.47, z, 0.84, 0.1, 3.32, metal);
+      for (let fin = 0; fin < 9; fin++) {
+        addDetail("hvac-vent-fin", x - side * 0.38, 1.25 + fin * 0.075, z, 0.055, 0.035, 2.45, metal);
+      }
+      addDetail("hvac-status-light", x - side * 0.42, 2.15, z - 1.18, 0.045, 0.12, 0.08, glow);
+      addDetail("hvac-warning-mark", x - side * 0.42, 2.15, z + 1.18, 0.045, 0.12, 0.08, amber);
+    }
+  }
+
+  // Cable trays and smaller conduits add a second layer of overhead silhouettes.
+  for (const z of [-20, -10, 10, 20]) {
+    addDetail("overhead-cable-tray", 0, 7.72, z, 48, 0.12, 0.58, metal);
+    for (let x = -22; x <= 22; x += 2) {
+      addDetail("cable-tray-crossbar", x, 7.64, z, 0.07, 0.08, 0.72, trim);
+    }
+  }
+  for (const side of [-1, 1]) {
+    const conduit = MeshBuilder.CreateCylinder("vertical-service-conduit", {
+      height: 5.6, diameter: 0.12, tessellation: 12
+    }, scene);
+    conduit.position.set(side * 24.1, 2.8, -4);
+    conduit.material = rustedMetal;
+    conduit.isPickable = false;
+    conduit.checkCollisions = false;
+    shadows.addShadowCaster(conduit);
+  }
+
+  // Drainage channels with repeated metal bars and subtle wet patches.
+  for (const z of [-20, 20]) {
+    addDetail("drainage-channel-bed", 0, 0.026, z, 18, 0.035, 0.72, darkConcrete);
+    for (let x = -8.5; x <= 8.5; x += 0.42) {
+      addDetail("drainage-grate-bar", x, 0.052, z, 0.055, 0.035, 0.68, metal);
+    }
+  }
+  const puddlePositions: Array<[number, number, number]> = [
+    [-17, 0.035, -17], [16, 0.036, -17], [-17, 0.034, 17], [17, 0.035, 16],
+    [-7, 0.034, 21], [8, 0.034, -21], [-20, 0.034, 5], [20, 0.034, -5]
+  ];
+  puddlePositions.forEach(([x, y, z], index) => {
+    const puddle = MeshBuilder.CreateDisc("floor-water-sheen-" + index, {
+      radius: 1.2 + (index % 3) * 0.42, tessellation: 40
+    }, scene);
+    puddle.position.set(x, y, z);
+    puddle.rotation.x = Math.PI / 2;
+    puddle.scaling.x = 1.35 + (index % 2) * 0.3;
+    puddle.material = waterMaterial;
+    puddle.isPickable = false;
+    puddle.checkCollisions = false;
+  });
+
+  // Low-profile equipment crates and service drums. These are scenery, not gameplay objects.
+  const crateSpots: Array<[number, number, number, number]> = [
+    [-18, 0.8, -12, 0], [18, 0.8, 12, 1], [-18, 0.8, 12, 2], [18, 0.8, -12, 3],
+    [-8, 0.65, 22, 0], [8, 0.65, -22, 1]
+  ];
+  crateSpots.forEach(([x, y, z, variant], index) => {
+    const crate = addBlock("facility-storage-crate-" + index, x, y, z,
+      variant % 2 ? 2.1 : 1.6, y * 2, variant % 2 ? 1.6 : 2.1, variant === 2 ? rustedMetal : cabinetMaterial);
+    crate.receiveShadows = true;
+    addDetail("crate-front-reinforcement", x, y, z - 0.82, 1.5, 0.12, 0.08, metal);
+    addDetail("crate-side-reinforcement", x + 0.82, y, z, 0.08, 0.12, 1.5, metal);
+    addDetail("crate-identification-tab", x, y + 0.32, z - 0.87, 0.48, 0.18, 0.035, amber);
+  });
+
+  for (const [index, x] of [-20, 20].entries()) {
+    const drum = MeshBuilder.CreateCylinder("service-drum-" + index, {
+      height: 1.15, diameter: 0.72, tessellation: 24
+    }, scene);
+    drum.position.set(x, 0.58, index === 0 ? 9 : -9);
+    drum.material = index === 0 ? rustedMetal : cabinetMaterial;
+    drum.checkCollisions = true;
+    drum.receiveShadows = true;
+    shadows.addShadowCaster(drum);
+    obstacles.push(drum);
+    for (const y of [0.22, 0.92]) {
+      const rim = MeshBuilder.CreateTorus("service-drum-rim", {
+        diameter: 0.74, thickness: 0.055, tessellation: 24
+      }, scene);
+      rim.position.set(x, y, index === 0 ? 9 : -9);
+      rim.material = metal;
+      rim.isPickable = false;
+      rim.checkCollisions = false;
+    }
+  }
+
+  // Additional warning stripes around service thresholds and platform approaches.
+  for (let i = 0; i < 12; i++) {
+    const stripe = addDetail("service-threshold-warning", -3.3 + i * 0.6, 0.035, 18.7,
+      0.28, 0.025, 0.12, i % 2 === 0 ? amber : trim);
+    stripe.rotation.y = 0;
+  }
+  for (const x of [-25.1, 25.1]) {
+    addDetail("corner-impact-guard", x, 0.95, 0, 0.34, 1.9, 0.34, rustedMetal);
+    addDetail("corner-impact-guard-cap", x, 1.94, 0, 0.46, 0.08, 0.46, amber);
+  }
+
+  // Give selected structural pieces crisp silhouette shadows.
+  scene.meshes
+    .filter((mesh) => mesh.name.startsWith("hvac-") || mesh.name.startsWith("facility-storage-crate"))
+    .forEach((mesh) => shadows.addShadowCaster(mesh));
+
   return { ground, obstacles };
 }
