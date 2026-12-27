@@ -1,0 +1,85 @@
+import {
+  FreeCamera,
+  KeyboardEventTypes,
+  Scene,
+  Vector3
+} from "@babylonjs/core";
+
+export interface PlayerController {
+  camera: FreeCamera;
+  dispose: () => void;
+}
+
+/**
+ * First-person free-roam controller for the local prototype.
+ * Uses Babylon's built-in camera collision and gravity; it is not a combat system.
+ */
+export function createPlayerController(scene: Scene, canvas: HTMLCanvasElement): PlayerController {
+  const camera = new FreeCamera("player-camera", new Vector3(0, 2, -20), scene);
+  camera.setTarget(new Vector3(0, 1.6, 0));
+  camera.attachControl(canvas, true);
+  camera.speed = 0.18;
+  camera.angularSensibility = 3200;
+  camera.inertia = 0.72;
+  camera.checkCollisions = true;
+  camera.applyGravity = true;
+  camera.ellipsoid = new Vector3(0.42, 0.9, 0.42);
+  camera.ellipsoidOffset = new Vector3(0, -0.85, 0);
+  camera.keysUp = [87, 38];
+  camera.keysDown = [83, 40];
+  camera.keysLeft = [65, 37];
+  camera.keysRight = [68, 39];
+
+  const pressed = new Set<string>();
+  const onKeyDown = (event: KeyboardEvent) => {
+    pressed.add(event.code);
+    if (event.code === "ShiftLeft" || event.code === "ShiftRight") camera.speed = 0.3;
+  };
+  const onKeyUp = (event: KeyboardEvent) => {
+    pressed.delete(event.code);
+    if (event.code === "ShiftLeft" || event.code === "ShiftRight") camera.speed = 0.18;
+  };
+  const onBlur = () => {
+    pressed.clear();
+    camera.speed = 0.18;
+  };
+  const keyboardObserver = scene.onKeyboardObservable.add((info) => {
+    if (info.type === KeyboardEventTypes.KEYDOWN && info.event.code === "Space") {
+      // A small upward impulse is only accepted while close to the floor.
+      if (camera.position.y < 2.25) camera.cameraDirection.y = 0.16;
+    }
+  });
+
+  window.addEventListener("keydown", onKeyDown);
+  window.addEventListener("keyup", onKeyUp);
+  window.addEventListener("blur", onBlur);
+
+  let bobTime = 0;
+  let previousX = camera.position.x;
+  let previousZ = camera.position.z;
+  const renderObserver = scene.onBeforeRenderObservable.add(() => {
+    const delta = Math.min(scene.getEngine().getDeltaTime() / 1000, 0.05);
+    const moved = Math.abs(camera.position.x - previousX) + Math.abs(camera.position.z - previousZ);
+    if (moved > 0.001 && camera.position.y < 2.2) bobTime += delta * (camera.speed > 0.2 ? 13 : 9);
+    previousX = camera.position.x;
+    previousZ = camera.position.z;
+    // Subtle view bob, not a substitute for authored character animation.
+    if (moved > 0.001 && camera.position.y < 2.2) {
+      camera.position.y += Math.sin(bobTime) * 0.0018;
+    }
+    if (!pressed.has("ShiftLeft") && !pressed.has("ShiftRight") && camera.speed !== 0.18) camera.speed = 0.18;
+  });
+
+  return {
+    camera,
+    dispose: () => {
+      scene.onKeyboardObservable.remove(keyboardObserver);
+      scene.onBeforeRenderObservable.remove(renderObserver);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
+      camera.detachControl();
+      camera.dispose();
+    }
+  };
+}
