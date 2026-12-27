@@ -22,7 +22,6 @@ const loadouts = ["CARBINE", "COMPACT", "MARKSMAN", "SUPPORT"];
 let selectedCharacter = 0;
 let selectedLoadout = 0;
 let selectedMode = "TEAM DEATHMATCH";
-let currentScreen: Screen = "home";
 let scene: Scene | null = null;
 let engine: Engine | WebGPUEngine | null = null;
 
@@ -77,7 +76,6 @@ app.innerHTML = `
 `;
 
 function showScreen(next: Screen): void {
-  currentScreen = next;
   document.querySelectorAll<HTMLElement>(".screen").forEach((screen) => screen.classList.remove("active"));
   document.querySelector<HTMLElement>(`#${next}-screen`)?.classList.add("active");
   if (next === "preview") {
