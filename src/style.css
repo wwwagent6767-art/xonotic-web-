@@ -53,3 +53,18 @@ h1,h2,p{margin-top:0}
 .preview-note{display:flex;gap:9px;align-items:center;flex-wrap:wrap;color:#829083;padding:17px 0 30px;font-size:9px}.preview-note b{color:#d9e1d5;font-weight:500}
 @media(max-width:800px){.shell{padding:0 22px}.customize{grid-template-columns:1fr}.hero{padding-top:35px}.screen{padding-top:25px}.character-swatch{height:72px}}
 @media(max-width:520px){.topbar{height:64px}.top-meta{font-size:8px}.hero h1{font-size:68px}.character-grid{grid-template-columns:repeat(2,1fr)}.character-swatch{height:85px}.mode-grid{grid-template-columns:1fr}.mode-art{height:140px}.preview-head{gap:12px;flex-wrap:wrap}.preview-tag{width:100%;margin:0 0 0 2px}.footer{font-size:8px;gap:10px}.footer span:last-child{text-align:right}}
+
+
+.game-screen{padding-bottom:24px}
+.game-frame{height:min(68vh,680px);min-height:390px;border-color:#465347;background:#0b100c}
+.game-frame canvas{cursor:crosshair;outline:none}
+.game-hud{position:absolute;top:42px;left:15px;right:15px;display:flex;justify-content:space-between;pointer-events:none;font:9px var(--mono);letter-spacing:1px;color:#c6d1c3}
+.hud-label{color:var(--lime)}
+.hud-value{padding:6px 9px;border:1px solid #77857455;background:#111a14b8}
+.game-crosshair{position:absolute;left:50%;top:50%;width:18px;height:18px;transform:translate(-50%,-50%);pointer-events:none;opacity:.7}
+.game-crosshair:before,.game-crosshair:after,.game-crosshair i,.game-crosshair b{content:"";position:absolute;background:#e3eadb}
+.game-crosshair:before{width:1px;height:5px;left:8px;top:0}.game-crosshair:after{width:1px;height:5px;left:8px;bottom:0}
+.game-crosshair i{width:5px;height:1px;left:0;top:8px}.game-crosshair b{width:5px;height:1px;right:0;top:8px}
+.game-help{position:absolute;left:50%;bottom:15px;transform:translateX(-50%);white-space:nowrap;padding:9px 13px;background:#101711d9;border:1px solid #71806d55;color:#c0cbbd;font:9px var(--mono);letter-spacing:.7px;pointer-events:none}
+.game-help b{color:var(--lime);font-weight:500}.game-help span{color:#71806d;padding:0 5px}
+@media(max-width:600px){.game-frame{min-height:360px;height:58vh}.game-help{white-space:normal;text-align:center;width:calc(100% - 24px);line-height:1.8;font-size:8px}.game-hud{font-size:8px}.preview-note{line-height:1.9}}
