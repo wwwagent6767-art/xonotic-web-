@@ -10,9 +10,7 @@ const app = document.querySelector<HTMLDivElement>("#app");
 if (!app) throw new Error("Application root #app was not found.");
 
 const characters = ["FIELD OPERATIVE", "RECON SPECIALIST", "ARCTIC UNIT", "DESERT UNIT"];
-const loadouts = ["ASSAULT RIFLE", "PISTOL", "SHOTGUN"];
 let selectedCharacter = 0;
-let selectedLoadout = 0;
 let selectedMode = "TEAM DEATHMATCH";
 let scene: Scene | null = null;
 let engine: Engine | WebGPUEngine | null = null;
@@ -29,7 +27,7 @@ app.innerHTML = `
       <div class="hero">
         <div class="eyebrow">BROWSER-BASED 3D EXPERIENCE</div>
         <h1>ENTER THE<br><span>OPERATION.</span></h1>
-        <p class="hero-copy">A new tactical game foundation. Choose your operator, configure a visual loadout, and select a mode.</p>
+        <p class="hero-copy">A new tactical game foundation. Choose your operator and select a game mode.</p>
         <button id="play-button" class="primary-button">PLAY <span>↗</span></button>
       </div>
 
@@ -38,12 +36,6 @@ app.innerHTML = `
           <div class="section-heading"><div><span class="eyebrow">01 / IDENTITY</span><h2>CHARACTER SELECT</h2></div><span class="counter">04 OPTIONS</span></div>
           <div id="character-grid" class="character-grid">
             ${characters.map((name, i) => `<button class="character-card ${i === 0 ? "selected" : ""}" data-character="${i}" aria-pressed="${i === 0}"><span class="character-swatch swatch-${i}"><i></i></span><span class="card-index">0${i + 1}</span><strong>${name}</strong><small>OPERATOR PROFILE</small></button>`).join("")}
-          </div>
-        </section>
-        <section class="selection-panel loadout-panel">
-          <div class="section-heading"><div><span class="eyebrow">02 / CONFIGURATION</span><h2>VISUAL LOADOUT</h2></div><span class="counter">04 OPTIONS</span></div>
-          <div id="loadout-grid" class="loadout-grid">
-            ${loadouts.map((name, i) => `<button class="loadout-card ${i === 0 ? "selected" : ""}" data-loadout="${i}" aria-pressed="${i === 0}"><span class="loadout-shape shape-${i}"></span><strong>${name}</strong><small>DISPLAY PLACEHOLDER</small></button>`).join("")}
           </div>
         </section>
       </div>
@@ -67,7 +59,7 @@ app.innerHTML = `
         <div class="game-hud"><span class="hud-label">XONOTIC / FIELD TEST</span><span class="hud-value">OFFLINE PROTOTYPE</span></div>
         <div class="game-help"><b>MOVE</b> W A S D <span>•</span> <b>LOOK</b> MOUSE <span>•</span> <b>SPRINT</b> SHIFT <span>•</span> <b>JUMP</b> SPACE <span>•</span> <b>VIEW</b> V <span>•</span> <b>ZOOM</b> Z</div>
       </div>
-      <div class="preview-note"><span class="status-dot"></span> ONE SHARED MAP <span>•</span> CHARACTER: <b id="chosen-character">FIELD OPERATIVE</b> <span>•</span> LOADOUT: <b id="chosen-loadout">ASSAULT RIFLE</b> <span>•</span> NO BOTS / NO NETWORK</div>
+      <div class="preview-note"><span class="status-dot"></span> ONE SHARED MAP <span>•</span> CHARACTER: <b id="chosen-character">FIELD OPERATIVE</b> <span>•</span> GUNS: MANAGE IN ARMORY <span>•</span> NO BOTS / NO NETWORK</div>
       <div class="game-controls"><button id="armory-toggle" class="back-button">OPEN ARMORY</button><span>V: VIEW MODE · Z: ZOOM</span></div>
       <div id="armory-root" hidden></div>
       <footer class="footer"><span>XONOTIC WEB / GAMEPLAY FOUNDATION</span><span>PHYSICS + MOVEMENT PROTOTYPE</span></footer>
@@ -81,7 +73,6 @@ function showScreen(next: Screen): void {
   if (next === "preview") {
     document.querySelector("#preview-title")!.textContent = selectedMode;
     document.querySelector("#chosen-character")!.textContent = characters[selectedCharacter];
-    document.querySelector("#chosen-loadout")!.textContent = loadouts[selectedLoadout];
     void initializeScene();
   } else {
     disposeScene();
@@ -97,17 +88,6 @@ document.querySelectorAll<HTMLButtonElement>("[data-character]").forEach((button
   button.addEventListener("click", () => {
     selectedCharacter = Number(button.dataset.character);
     document.querySelectorAll("[data-character]").forEach((card) => {
-      const active = card === button;
-      card.classList.toggle("selected", active);
-      card.setAttribute("aria-pressed", String(active));
-    });
-  });
-});
-
-document.querySelectorAll<HTMLButtonElement>("[data-loadout]").forEach((button) => {
-  button.addEventListener("click", () => {
-    selectedLoadout = Number(button.dataset.loadout);
-    document.querySelectorAll("[data-loadout]").forEach((card) => {
       const active = card === button;
       card.classList.toggle("selected", active);
       card.setAttribute("aria-pressed", String(active));
