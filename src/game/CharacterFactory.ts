@@ -56,7 +56,6 @@ function makeCamouflage(scene: Scene, team: CharacterTeam): StandardMaterial {
   material.diffuseTexture = texture;
   material.diffuseColor = Color3.White();
   material.specularColor = new Color3(0.12, 0.14, 0.16);
-  material.roughness = 0.92;
   return material;
 }
 
