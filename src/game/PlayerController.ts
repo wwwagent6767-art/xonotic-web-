@@ -5,14 +5,19 @@ import {
   Vector3
 } from "@babylonjs/core";
 
+export type CameraViewMode = "first-person" | "third-person";
+
 export interface PlayerController {
   camera: FreeCamera;
+  viewMode: CameraViewMode;
+  toggleViewMode: () => CameraViewMode;
+  toggleZoom: (enabled?: boolean) => boolean;
   dispose: () => void;
 }
 
 /**
- * First-person free-roam controller for the local prototype.
- * Uses Babylon's built-in camera collision and gravity; it is not a combat system.
+ * Local exploration camera. Third-person is currently a camera-offset preview;
+ * a real animated character mesh will be wired in when the player model is supplied.
  */
 export function createPlayerController(scene: Scene, canvas: HTMLCanvasElement): PlayerController {
   const camera = new FreeCamera("player-camera", new Vector3(0, 2, -20), scene);
@@ -30,10 +35,38 @@ export function createPlayerController(scene: Scene, canvas: HTMLCanvasElement):
   camera.keysLeft = [65, 37];
   camera.keysRight = [68, 39];
 
+  let viewMode: CameraViewMode = "first-person";
+  let zoomed = false;
+  const baseFov = camera.fov;
   const pressed = new Set<string>();
+
+  const toggleViewMode = (): CameraViewMode => {
+    const forward = camera.getDirection(Vector3.Forward()).normalize();
+    if (viewMode === "first-person") {
+      camera.position.addInPlace(forward.scale(-4.2));
+      camera.position.y += 1.15;
+      camera.setTarget(camera.position.add(forward.scale(4.2)).add(new Vector3(0, -1.15, 0)));
+      viewMode = "third-person";
+    } else {
+      camera.position.addInPlace(forward.scale(4.2));
+      camera.position.y -= 1.15;
+      camera.setTarget(camera.position.add(forward.scale(4.2)));
+      viewMode = "first-person";
+    }
+    return viewMode;
+  };
+
+  const toggleZoom = (enabled = !zoomed): boolean => {
+    zoomed = enabled;
+    camera.fov = zoomed ? baseFov * 0.72 : baseFov;
+    return zoomed;
+  };
+
   const onKeyDown = (event: KeyboardEvent) => {
     pressed.add(event.code);
     if (event.code === "ShiftLeft" || event.code === "ShiftRight") camera.speed = 0.3;
+    if (event.code === "KeyV" && !event.repeat) toggleViewMode();
+    if (event.code === "KeyZ" && !event.repeat) toggleZoom();
   };
   const onKeyUp = (event: KeyboardEvent) => {
     pressed.delete(event.code);
@@ -42,17 +75,13 @@ export function createPlayerController(scene: Scene, canvas: HTMLCanvasElement):
   const onBlur = () => {
     pressed.clear();
     camera.speed = 0.18;
+    toggleZoom(false);
   };
   const keyboardObserver = scene.onKeyboardObservable.add((info) => {
     if (info.type === KeyboardEventTypes.KEYDOWN && info.event.code === "Space") {
-      // A small upward impulse is only accepted while close to the floor.
       if (camera.position.y < 2.25) camera.cameraDirection.y = 0.16;
     }
   });
-
-  window.addEventListener("keydown", onKeyDown);
-  window.addEventListener("keyup", onKeyUp);
-  window.addEventListener("blur", onBlur);
 
   let bobTime = 0;
   let previousX = camera.position.x;
@@ -63,16 +92,20 @@ export function createPlayerController(scene: Scene, canvas: HTMLCanvasElement):
     if (moved > 0.001 && camera.position.y < 2.2) bobTime += delta * (camera.speed > 0.2 ? 13 : 9);
     previousX = camera.position.x;
     previousZ = camera.position.z;
-    // Subtle view bob, not a substitute for authored character animation.
-    if (moved > 0.001 && camera.position.y < 2.2) {
-      camera.rotation.z = Math.sin(bobTime) * 0.003;
-    }
+    if (viewMode === "first-person" && moved > 0.001 && camera.position.y < 2.2) camera.rotation.z = Math.sin(bobTime) * 0.003;
     if (moved <= 0.001) camera.rotation.z *= 0.82;
     if (!pressed.has("ShiftLeft") && !pressed.has("ShiftRight") && camera.speed !== 0.18) camera.speed = 0.18;
   });
 
+  window.addEventListener("keydown", onKeyDown);
+  window.addEventListener("keyup", onKeyUp);
+  window.addEventListener("blur", onBlur);
+
   return {
     camera,
+    get viewMode() { return viewMode; },
+    toggleViewMode,
+    toggleZoom,
     dispose: () => {
       scene.onKeyboardObservable.remove(keyboardObserver);
       scene.onBeforeRenderObservable.remove(renderObserver);

@@ -68,3 +68,25 @@ h1,h2,p{margin-top:0}
 .game-help{position:absolute;left:50%;bottom:15px;transform:translateX(-50%);white-space:nowrap;padding:9px 13px;background:#101711d9;border:1px solid #71806d55;color:#c0cbbd;font:9px var(--mono);letter-spacing:.7px;pointer-events:none}
 .game-help b{color:var(--lime);font-weight:500}.game-help span{color:#71806d;padding:0 5px}
 @media(max-width:600px){.game-frame{min-height:360px;height:58vh}.game-help{white-space:normal;text-align:center;width:calc(100% - 24px);line-height:1.8;font-size:8px}.game-hud{font-size:8px}.preview-note{line-height:1.9}}
+
+.game-controls{display:flex;align-items:center;gap:18px;padding:0 0 16px;color:#91a092;font:9px var(--mono);letter-spacing:1px}
+.game-controls .back-button{margin:0}
+.armory-panel{border:1px solid var(--line);background:#141b16;padding:20px;margin:0 0 28px}
+.armory-heading{display:flex;justify-content:space-between;align-items:end;gap:16px}
+.armory-heading h2{font:700 28px var(--display);margin:4px 0}
+.coin-wallet{color:var(--lime);font:11px var(--mono)}
+.armory-copy{color:#9ba89c;font-size:12px;line-height:1.7;margin:8px 0 16px}
+.armory-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.armory-card{display:flex;align-items:center;gap:10px;padding:10px;background:#1b241d;border:1px solid #344137;min-width:0}
+.armory-card.is-selected{border-color:var(--lime)}
+.armory-model-mark{display:grid;place-items:center;width:34px;height:34px;background:#303d32;color:var(--lime);font-size:18px;flex:none}
+.armory-card-info{min-width:0;flex:1}
+.armory-card-info b,.armory-card-info small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.armory-card-info b{font:600 13px var(--display)}
+.armory-card-info small{font:8px var(--mono);color:#829083;margin-top:4px}
+.armory-action{border:1px solid #657461;background:#202b22;color:#dce6d9;padding:7px 9px;font:8px var(--mono);white-space:nowrap;cursor:pointer}
+.armory-action:disabled{border-color:var(--lime);color:var(--lime);cursor:default}
+.armory-extras,.designer-store{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:13px 0 0;margin-top:13px;border-top:1px solid var(--line);font:9px var(--mono);color:#aeb8ad}
+.armory-extras b,.designer-store b{color:var(--lime)}
+.armory-extras small,.designer-store small{width:100%;color:#758276}
+@media(max-width:650px){.armory-grid{grid-template-columns:1fr}.armory-heading{align-items:start;flex-direction:column}.armory-card-info small{font-size:7px}.armory-action{font-size:7px;padding:7px}}

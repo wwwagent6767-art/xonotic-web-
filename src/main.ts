@@ -1,6 +1,7 @@
 import { Engine, Scene, WebGPUEngine } from "@babylonjs/core";
 import { buildArena, configureArenaRendering } from "./game/ArenaScene";
 import { createPlayerController, type PlayerController } from "./game/PlayerController";
+import { mountArmory } from "./game/Armory";
 import "./style.css";
 
 type Screen = "home" | "modes" | "preview";
@@ -9,7 +10,7 @@ const app = document.querySelector<HTMLDivElement>("#app");
 if (!app) throw new Error("Application root #app was not found.");
 
 const characters = ["FIELD OPERATIVE", "RECON SPECIALIST", "ARCTIC UNIT", "DESERT UNIT"];
-const loadouts = ["CARBINE", "COMPACT", "MARKSMAN", "SUPPORT"];
+const loadouts = ["ASSAULT RIFLE", "PISTOL", "SHOTGUN"];
 let selectedCharacter = 0;
 let selectedLoadout = 0;
 let selectedMode = "TEAM DEATHMATCH";
@@ -64,9 +65,11 @@ app.innerHTML = `
         <div class="scene-overlay"><span>INDUSTRIAL FACILITY / ENVIRONMENT TEST</span><span>LOCAL FREE-ROAM</span></div>
         <div class="game-crosshair" aria-hidden="true"><i></i><b></b></div>
         <div class="game-hud"><span class="hud-label">XONOTIC / FIELD TEST</span><span class="hud-value">OFFLINE PROTOTYPE</span></div>
-        <div class="game-help"><b>MOVE</b> W A S D <span>•</span> <b>LOOK</b> MOUSE <span>•</span> <b>SPRINT</b> SHIFT <span>•</span> <b>JUMP</b> SPACE</div>
+        <div class="game-help"><b>MOVE</b> W A S D <span>•</span> <b>LOOK</b> MOUSE <span>•</span> <b>SPRINT</b> SHIFT <span>•</span> <b>JUMP</b> SPACE <span>•</span> <b>VIEW</b> V <span>•</span> <b>ZOOM</b> Z</div>
       </div>
-      <div class="preview-note"><span class="status-dot"></span> ONE SHARED MAP <span>•</span> CHARACTER: <b id="chosen-character">FIELD OPERATIVE</b> <span>•</span> LOADOUT: <b id="chosen-loadout">CARBINE</b> <span>•</span> NO BOTS / NO NETWORK</div>
+      <div class="preview-note"><span class="status-dot"></span> ONE SHARED MAP <span>•</span> CHARACTER: <b id="chosen-character">FIELD OPERATIVE</b> <span>•</span> LOADOUT: <b id="chosen-loadout">ASSAULT RIFLE</b> <span>•</span> NO BOTS / NO NETWORK</div>
+      <div class="game-controls"><button id="armory-toggle" class="back-button">OPEN ARMORY</button><span>V: VIEW MODE · Z: ZOOM</span></div>
+      <div id="armory-root" hidden></div>
       <footer class="footer"><span>XONOTIC WEB / GAMEPLAY FOUNDATION</span><span>PHYSICS + MOVEMENT PROTOTYPE</span></footer>
     </section>
   </main>
@@ -110,6 +113,13 @@ document.querySelectorAll<HTMLButtonElement>("[data-loadout]").forEach((button) 
       card.setAttribute("aria-pressed", String(active));
     });
   });
+});
+
+document.querySelector("#armory-toggle")?.addEventListener("click", () => {
+  const root = document.querySelector<HTMLElement>("#armory-root");
+  if (!root) return;
+  if (!root.dataset.mounted) { mountArmory(root); root.dataset.mounted = "true"; }
+  root.hidden = !root.hidden;
 });
 
 document.querySelectorAll<HTMLButtonElement>("[data-mode]").forEach((button) => {
