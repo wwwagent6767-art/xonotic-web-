@@ -4,11 +4,13 @@ import {
   Scene,
   Vector3
 } from "@babylonjs/core";
+import { createTacticalCharacter, type TacticalCharacter } from "./CharacterFactory";
 
 export type CameraViewMode = "first-person" | "third-person";
 
 export interface PlayerController {
   camera: FreeCamera;
+  character: TacticalCharacter;
   viewMode: CameraViewMode;
   toggleViewMode: () => CameraViewMode;
   toggleZoom: (enabled?: boolean) => boolean;
@@ -16,8 +18,9 @@ export interface PlayerController {
 }
 
 /**
- * Local exploration camera. Third-person is currently a camera-offset preview;
- * a real animated character mesh will be wired in when the player model is supplied.
+ * Local exploration controller with a procedural blue-team character.
+ * The first-person view hides the body to keep the camera unobstructed;
+ * third-person displays the character's articulated transform hierarchy.
  */
 export function createPlayerController(scene: Scene, canvas: HTMLCanvasElement): PlayerController {
   const camera = new FreeCamera("player-camera", new Vector3(0, 2, -20), scene);
@@ -34,6 +37,9 @@ export function createPlayerController(scene: Scene, canvas: HTMLCanvasElement):
   camera.keysDown = [83, 40];
   camera.keysLeft = [65, 37];
   camera.keysRight = [68, 39];
+
+  const character = createTacticalCharacter(scene, "blue", "player-blue-operator");
+  character.root.setEnabled(false);
 
   let viewMode: CameraViewMode = "first-person";
   let zoomed = false;
@@ -53,6 +59,7 @@ export function createPlayerController(scene: Scene, canvas: HTMLCanvasElement):
       camera.setTarget(camera.position.add(forward.scale(4.2)));
       viewMode = "first-person";
     }
+    character.root.setEnabled(viewMode === "third-person");
     return viewMode;
   };
 
@@ -92,6 +99,24 @@ export function createPlayerController(scene: Scene, canvas: HTMLCanvasElement):
     if (moved > 0.001 && camera.position.y < 2.2) bobTime += delta * (camera.speed > 0.2 ? 13 : 9);
     previousX = camera.position.x;
     previousZ = camera.position.z;
+
+    if (viewMode === "third-person") {
+      const forward = camera.getDirection(Vector3.Forward());
+      const flatForward = new Vector3(forward.x, 0, forward.z).normalize();
+      character.root.position.set(
+        camera.position.x + flatForward.x * 4.2,
+        0,
+        camera.position.z + flatForward.z * 4.2
+      );
+      character.root.rotation.y = camera.rotation.y;
+      const gait = moved > 0.001 ? Math.sin(bobTime) : 0;
+      character.rig.leftArm.rotation.x = gait * 0.24;
+      character.rig.rightArm.rotation.x = -gait * 0.24;
+      character.rig.leftLeg.rotation.x = -gait * 0.2;
+      character.rig.rightLeg.rotation.x = gait * 0.2;
+      character.rig.torso.rotation.z = moved > 0.001 ? Math.sin(bobTime * 0.5) * 0.018 : 0;
+    }
+
     if (viewMode === "first-person" && moved > 0.001 && camera.position.y < 2.2) camera.rotation.z = Math.sin(bobTime) * 0.003;
     if (moved <= 0.001) camera.rotation.z *= 0.82;
     if (!pressed.has("ShiftLeft") && !pressed.has("ShiftRight") && camera.speed !== 0.18) camera.speed = 0.18;
@@ -103,6 +128,7 @@ export function createPlayerController(scene: Scene, canvas: HTMLCanvasElement):
 
   return {
     camera,
+    character,
     get viewMode() { return viewMode; },
     toggleViewMode,
     toggleZoom,
@@ -114,6 +140,7 @@ export function createPlayerController(scene: Scene, canvas: HTMLCanvasElement):
       window.removeEventListener("blur", onBlur);
       camera.detachControl();
       camera.dispose();
+      character.dispose();
     }
   };
 }
