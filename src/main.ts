@@ -2,6 +2,7 @@ import { Engine, Scene, WebGPUEngine } from "@babylonjs/core";
 import { buildArena, configureArenaRendering } from "./game/ArenaScene";
 import { createPlayerController, type PlayerController } from "./game/PlayerController";
 import { mountArmory } from "./game/Armory";
+import { createTacticalCharacter } from "./game/CharacterFactory";
 import "./style.css";
 
 type Screen = "home" | "modes" | "preview";
@@ -59,7 +60,7 @@ app.innerHTML = `
         <div class="game-hud"><span class="hud-label">XONOTIC / FIELD TEST</span><span class="hud-value">OFFLINE PROTOTYPE</span></div>
         <div class="game-help"><b>MOVE</b> W A S D <span>•</span> <b>LOOK</b> MOUSE <span>•</span> <b>SPRINT</b> SHIFT <span>•</span> <b>JUMP</b> SPACE <span>•</span> <b>VIEW</b> V <span>•</span> <b>ZOOM</b> Z</div>
       </div>
-      <div class="preview-note"><span class="status-dot"></span> ONE SHARED MAP <span>•</span> CHARACTER: <b id="chosen-character">FIELD OPERATIVE</b> <span>•</span> GUNS: MANAGE IN ARMORY <span>•</span> NO BOTS / NO NETWORK</div>
+      <div class="preview-note"><span class="status-dot"></span> ONE SHARED MAP <span>•</span> PLAYER: <b id="chosen-character">FIELD OPERATIVE</b> <span>•</span> ENEMY: <b>STATIC CHARACTER PREVIEW</b> <span>•</span> GUNS: MANAGE IN ARMORY <span>•</span> NO BOTS / NO NETWORK</div>
       <div class="game-controls"><button id="armory-toggle" class="back-button">OPEN ARMORY</button><span>V: VIEW MODE · Z: ZOOM</span></div>
       <div id="armory-root" hidden></div>
       <footer class="footer"><span>XONOTIC WEB / GAMEPLAY FOUNDATION</span><span>PHYSICS + MOVEMENT PROTOTYPE</span></footer>
@@ -129,6 +130,10 @@ async function initializeScene(): Promise<void> {
 
     scene = new Scene(engine);
     buildArena(scene);
+    // Static enemy-team character showcase. Bot AI and match logic are not part of this foundation.
+    const enemyShowcase = createTacticalCharacter(scene, "enemy", "enemy-team-showcase");
+    enemyShowcase.root.position.set(5, 0, 8);
+    enemyShowcase.root.rotation.y = Math.PI;
     player = createPlayerController(scene, canvas);
     configureArenaRendering(scene, player.camera);
 
